@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的消费曲线</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #333; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
+
+  /* 登录界面 */
+  #authView { width: 100%; max-width: 380px; margin: 8vh auto 0; background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 2px 16px rgba(0,0,0,.08); display: none; }
+  #authView h1 { font-size: 1.3rem; margin-bottom: 6px; text-align: center; }
+  #authView p.sub { text-align: center; color: #888; font-size: .85rem; margin-bottom: 20px; }
+  .auth-tabs { display: flex; gap: 0; margin-bottom: 18px; border-bottom: 1px solid #eee; }
+  .auth-tabs button { flex: 1; padding: 10px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-size: .95rem; color: #888; }
+  .auth-tabs button.active { color: #2563eb; border-bottom-color: #2563eb; font-weight: 600; }
+  .auth-form { display: flex; flex-direction: column; gap: 10px; }
+  .auth-form input { padding: 11px; border: 1px solid #ddd; border-radius: 8px; font-size: .95rem; outline: none; }
+  .auth-form input:focus { border-color: #2563eb; }
+  .auth-msg { font-size: .82rem; min-height: 18px; text-align: center; }
+
+  /* 主应用 */
+  .app { display: flex; gap: 20px; width: 100%; max-width: 1200px; height: 86vh; display: none; }
+  .panel { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,.06); display: flex; flex-direction: column; }
+  .left { flex: 1; }
+  .right { flex: 1.4; }
+  h2 { font-size: 1.05rem; margin-bottom: 12px; color: #1a1a1a; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .topbar span { font-size: .8rem; color: #64748b; }
+  .form { display: flex; flex-direction: column; gap: 9px; margin-bottom: 10px; }
+  .form input, .form select { padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: .92rem; outline: none; background: #fff; }
+  .form input:focus, .form select:focus { border-color: #2563eb; }
+  .btn { padding: 10px; border: none; border-radius: 8px; font-size: .9rem; font-weight: 600; cursor: pointer; transition: background .2s; }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-ghost { background: #f1f5f9; color: #334155; }
+  .btn-ghost:hover { background: #e2e8f0; }
+  .btn-danger-ghost { background: #fef2f2; color: #dc2626; font-size: .82rem; padding: 6px 10px; }
+  .actions { display: flex; gap: 7px; margin-bottom: 10px; flex-wrap: wrap; }
+  .actions .btn { flex: 1; min-width: 90px; font-size: .8rem; padding: 8px; }
+  .list { flex: 1; overflow-y: auto; list-style: none; border-top: 1px solid #f0f0f0; padding-top: 8px; }
+  .list li { display: flex; justify-content: space-between; align-items: center; padding: 9px 4px; border-bottom: 1px solid #f5f5f5; font-size: .88rem; }
+  .list .info { display: flex; flex-direction: column; gap: 3px; }
+  .list .meta { font-size: .72rem; color: #999; display: flex; gap: 6px; }
+  .list .tag { background: #eff6ff; color: #2563eb; padding: 1px 6px; border-radius: 4px; }
+  .list .amount { font-weight: 600; color: #dc2626; }
+  .list .del { background: none; border: none; color: #ccc; cursor: pointer; font-size: 1.1rem; padding: 0 6px; }
+  .list .del:hover { color: #dc2626; }
+  .chart-wrap { flex: 1; position: relative; min-height: 280px; }
+  .chart-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .chart-tabs button { flex: 1; padding: 7px; border: 1px solid #e5e7eb; background: #fff; border-radius: 7px; font-size: .82rem; cursor: pointer; }
+  .chart-tabs button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .tip { color: #aaa; font-size: .85rem; text-align: center; margin-top: 14px; }
+  .status { font-size: .78rem; color: #64748b; margin-bottom: 6px; min-height: 16px; }
+  .empty-chart { text-align: center; color: #bbb; padding: 40px 0; font-size: .88rem; }
+
+  @media (max-width: 768px) {
+    body { padding: 10px; }
+    .app { flex-direction: column; height: auto; }
+    .left, .right { flex: none; width: 100%; }
+    .right { min-height: 380px; }
+    #authView { margin-top: 3vh; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== 登录 / 注册界面 ========== -->
+<div id="authView">
+  <h1>💰 消费曲线</h1>
+  <p class="sub">登录后记录和查看你的消费数据</p>
+
+  <div class="auth-tabs">
+    <button id="tabLogin" class="active" onclick="switchAuthTab('login')">登录</button>
+    <button id="tabSignup" onclick="switchAuthTab('signup')">注册</button>
+  </div>
+
+  <div class="auth-form" id="loginForm">
+    <input type="email" id="loginEmail" placeholder="邮箱">
+    <input type="password" id="loginPassword" placeholder="密码（至少 6 位）">
+    <button class="btn btn-primary" onclick="handleLogin()">登录</button>
+    <div class="auth-msg" id="loginMsg"></div>
+  </div>
+
+  <div class="auth-form" id="signupForm" style="display:none">
+    <input type="email" id="signupEmail" placeholder="邮箱">
+    <input type="password" id="signupPassword" placeholder="设置密码（至少 6 位）">
+    <button class="btn btn-primary" onclick="handleSignup()">注册并登录</button>
+    <div class="auth-msg" id="signupMsg"></div>
+  </div>
+</div>
+
+<!-- ========== 主应用 ========== -->
+<div class="app" id="appView">
+  <div class="panel left">
+    <div class="topbar">
+      <h2 style="margin:0">📝 记一笔</h2>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span id="userEmail"></span>
+        <button class="btn btn-danger-ghost" onclick="handleLogout()">退出</button>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+
+    <div class="form">
+      <input type="text" id="name" placeholder="消费项目（如：午餐）" maxlength="30">
+      <div style="display:flex;gap:8px">
+        <input type="number" id="amount" placeholder="金额（元）" min="0.01" step="0.01" style="flex:1">
+        <select id="category" style="flex:1">
+          <option value="餐饮">餐饮</option>
+          <option value="交通">交通</option>
+          <option value="购物">购物</option>
+          <option value="居住">居住</option>
+          <option value="娱乐">娱乐</option>
+          <option value="医疗">医疗</option>
+          <option value="教育">教育</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+      <input type="date" id="date">
+      <button class="btn btn-primary" id="addBtn" onclick="addRecord()">添加记录</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-ghost" onclick="exportCSV()">导出 CSV</button>
+      <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="importCSV()">
+      <button class="btn btn-ghost" onclick="document.getElementById('csvFile').click()">导入 CSV</button>
+    </div>
+
+    <h2>📋 消费明细</h2>
+    <ul class="list" id="list"></ul>
+    <p class="tip" id="emptyTip">还没有记录，添加上面第一笔吧～</p>
+  </div>
+
+  <div class="panel right">
+    <div class="chart-tabs">
+      <button id="tabTrend" class="active" onclick="switchChart('trend')">📈 趋势</button>
+      <button id="tabCategory" onclick="switchChart('category')">📊 分类占比</button>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="trendChart"></canvas>
+      <canvas id="categoryChart" style="display:none"></canvas>
+    </div>
+    <p class="empty-chart" id="chartEmpty" style="display:none">暂无数据</p>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 🔧 配置区
+// ============================================================
+const SUPABASE_URL = 'https://tkafkyhtfxpgdprrhedz.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRrYWZreWh0ZnhwZ2RwcnJoZWR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3OTA4MzEsImV4cCI6MjExMTM2NjgzMX0.LMBJleWaz0M2gPcYt2nG22FVcLCK7hE1fwZMbAR479o';
+// ============================================================
+
+const CONFIGURED = !SUPABASE_URL.includes('你的项目') && !SUPABASE_ANON_KEY.includes('你的');
+let db = null;
+let currentUser = null;
+let records = [];
+let trendChart = null, categoryChart = null;
+let currentChartType = 'trend';
+const $ = id => document.getElementById(id);
+
+const CATEGORY_COLORS = [
+  '#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed',
+  '#db2777', '#0891b2', '#65a30d', '#ea580c', '#64748b'
+];
+
+function todayStr() {
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000).toISOString().split('T')[0];
+}
+
+// ========== 初始化 ==========
+async function init() {
+  if (!CONFIGURED) {
+    document.body.innerHTML = '<p style="padding:40px;color:#dc2626">请先在代码顶部填入 Supabase URL 和 Key</p>';
+    return;
+  }
+  db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // 监听认证状态：登录/登出自动切换界面
+  db.auth.onAuthStateChange((event, session) => {
+    currentUser = session?.user ?? null;
+    if (currentUser) {
+      showApp();
+    } else {
+      showAuth();
+    }
+  });
+
+  // 主动获取当前会话（页面刷新后恢复登录状态）
+  const { data: { session } } = await db.auth.getSession();
+  if (session?.user) {
+    currentUser = session.user;
+    showApp();
+  } else {
+    showAuth();
+  }
+}
+
+// ========== 界面切换 ==========
+function showAuth() {
+  $('authView').style.display = 'block';
+  $('appView').style.display = 'none';
+}
+function showApp() {
+  $('authView').style.display = 'none';
+  $('appView').style.display = 'flex';
+  $('userEmail').textContent = currentUser.email || '';
+  $('date').value = todayStr();
+  loadRecords();
+}
+
+// ========== 认证 ==========
+function switchAuthTab(tab) {
+  const isLogin = tab === 'login';
+  $('tabLogin').classList.toggle('active', isLogin);
+  $('tabSignup').classList.toggle('active', !isLogin);
+  $('loginForm').style.display = isLogin ? 'flex' : 'none';
+  $('signupForm').style.display = isLogin ? 'none' : 'flex';
+  $('loginMsg').textContent = ''; $('signupMsg').textContent = '';
+}
+
+async function handleLogin() {
+  const email = $('loginEmail').value.trim();
+  const password = $('loginPassword').value;
+  if (!email || password.length < 6) return ($('loginMsg').textContent = '请输入邮箱和至少 6 位密码');
+  $('loginMsg').textContent = '登录中…';
+  const { error } = await db.auth.signInWithPassword({ email, password });
+  if (error) $('loginMsg').textContent = error.message;
+  // 成功由 onAuthStateChange 自动切换界面
+}
+
+async function handleSignup() {
+  const email = $('signupEmail').value.trim();
+  const password = $('signupPassword').value;
+  if (!email || password.length < 6) return ($('signupMsg').textContent = '请输入邮箱和至少 6 位密码');
+  $('signupMsg').textContent = '注册中…';
+  const { data, error } = await db.auth.signUp({ email, password });
+  if (error) { $('signupMsg').textContent = error.message; return; }
+  // 如果关闭了邮箱确认，signUp 后可能直接有 session；否则提示查收邮件
+  if (data.session) {
+    // onAuthStateChange 会接管
+  } else {
+    $('signupMsg').textContent = '注册成功，请到邮箱确认后登录（或先在 Supabase 关闭 Confirm email）';
+  }
+}
+
+async function handleLogout() {
+  await db.auth.signOut();
+  records = [];
+}
+
+// ========== 数据读取（RLS 自动只返回当前用户的数据） ==========
+async function loadRecords() {
+  $('status').textContent = '加载中…';
+  const { data, error } = await db.from('expenses').select('*')
+    .order('expense_date', { ascending: true })
+    .order('created_at', { ascending: true });
+
+  if (error) { $('status').textContent = '加载失败：' + error.message; return; }
+  records = data || [];
+  $('status').textContent = '';
+  renderList();
+  updateCharts();
+}
+
+// ========== 添加 ==========
+async function addRecord() {
+  const name = $('name').value.trim();
+  const amount = parseFloat($('amount').value);
+  const category = $('category').value;
+  const date = $('date').value || todayStr();
+
+  if (!name) return alert('请输入消费项目');
+  if (isNaN(amount) || amount <= 0) return alert('请输入大于 0 的金额');
+
+  $('addBtn').disabled = true;
+  const { error } = await db.from('expenses').insert([{
+    name, amount, category,
+    expense_date: date,
+    user_id: currentUser.id           // 显式写入当前用户 ID
+  }]);
+  $('addBtn').disabled = false;
+  if (error) return alert('保存失败：' + error.message);
+
+  $('name').value = ''; $('amount').value = ''; $('date').value = todayStr();
+  $('name').focus();
+  await loadRecords();
+}
+
+// ========== 删除 ==========
+async function deleteRecord(id) {
+  if (!confirm('确定删除这条记录吗？')) return;
+  const { error } = await db.from('expenses').delete().eq('id', id);
+  if (error) return alert('删除失败：' + error.message);
+  await loadRecords();
+}
+
+// ========== 列表 ==========
+function renderList() {
+  const list = $('list'); list.innerHTML = '';
+  $('emptyTip').style.display = records.length ? 'none' : 'block';
+  records.forEach(r => {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <div class="info">
+        <span>${escapeHtml(r.name)}</span>
+        <span class="meta"><span>${r.expense_date}</span><span class="tag">${escapeHtml(r.category || '其他')}</span></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="amount">¥${Number(r.amount).toFixed(2)}</span>
+        <button class="del" title="删除">×</button>
+      </div>`;
+    li.querySelector('.del').onclick = () => deleteRecord(r.id);
+    list.appendChild(li);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+// ========== 图表切换 ==========
+function switchChart(type) {
+  currentChartType = type;
+  $('tabTrend').classList.toggle('active', type === 'trend');
+  $('tabCategory').classList.toggle('active', type === 'category');
+  $('trendChart').style.display = type === 'trend' ? 'block' : 'none';
+  $('categoryChart').style.display = type === 'category' ? 'block' : 'none';
+  updateCharts();
+}
+
+function updateCharts() {
+  $('chartEmpty').style.display = records.length ? 'none' : 'block';
+  if (currentChartType === 'trend') renderTrendChart();
+  else renderCategoryChart();
+}
+
+// ========== 趋势折线图 ==========
+function renderTrendChart() {
+  const map = {};
+  records.forEach(r => { map[r.expense_date] = (map[r.expense_date] || 0) + Number(r.amount); });
+  const labels = Object.keys(map).sort();
+  const values = labels.map(d => Number(map[d].toFixed(2)));
+
+  if (trendChart) trendChart.destroy();
+  const ctx = $('trendChart').getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+  gradient.addColorStop(0, 'rgba(37,99,235,.3)');
+  gradient.addColorStop(1, 'rgba(37,99,235,0)');
+
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels.length ? labels : ['—'],
+      datasets: [{
+        label: '当日消费', data: values.length ? values : [0],
+        borderColor: '#2563eb', backgroundColor: gradient,
+        borderWidth: 2, fill: true, tension: .35, pointRadius: 4, pointBackgroundColor: '#2563eb'
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ¥' + Number(c.raw).toFixed(2) } } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => '¥' + v } }, x: { ticks: { maxRotation: 45 } } }
+    }
+  });
+}
+
+// ========== 分类环形图 ==========
+function renderCategoryChart() {
+  const map = {};
+  records.forEach(r => {
+    const cat = r.category || '其他';
+    map[cat] = (map[cat] || 0) + Number(r.amount);
+  });
+  const labels = Object.keys(map);
+  const values = labels.map(k => Number(map[k].toFixed(2)));
+  const bgColors = labels.map((_, i) => CATEGORY_COLORS[i % CATEGORY_COLORS.length]);
+
+  if (categoryChart) categoryChart.destroy();
+  const ctx = $('categoryChart').getContext('2d');
+
+  categoryChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: labels.length ? labels : ['暂无'],
+      datasets: [{
+        data: values.length ? values : [1],
+        backgroundColor: values.length ? bgColors : ['#e5e7eb'],
+        borderWidth: 2, borderColor: '#fff', hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '58%',
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 14, font: { size: 12 }, usePointStyle: true } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+              const pct = total ? ((ctx.raw / total) * 100).toFixed(1) : 0;
+              return ` ${ctx.label}: ¥${Number(ctx.raw).toFixed(2)} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+// ========== 导出 CSV ==========
+function exportCSV() {
+  if (!records.length) return alert('暂无数据');
+  let csv = '\uFEFF项目,金额,分类,日期\n';
+  records.forEach(r => {
+    csv += `"${String(r.name).replace(/"/g,'""')}",${Number(r.amount).toFixed(2)},"${String(r.category || '其他').replace(/"/g,'""')}",${r.expense_date}\n`;
+  });
+  download('expenses.csv', csv, 'text/csv');
+}
+
+// ========== 导入 CSV ==========
+async function importCSV() {
+  const fileInput = $('csvFile');
+  const file = fileInput.files[0]; if (!file) return;
+
+  const text = await file.text();
+  const rows = parseCSV(text);
+  if (rows.length < 2) { alert('CSV 内容为空'); fileInput.value = ''; return; }
+
+  const header = rows.shift().map(h => h.replace(/^\uFEFF/, '').trim());
+  const idxName = header.findIndex(h => /项目|name/i.test(h));
+  const idxAmount = header.findIndex(h => /金额|amount/i.test(h));
+  const idxCategory = header.findIndex(h => /分类|category/i.test(h));
+  const idxDate = header.findIndex(h => /日期|date/i.test(h));
+  if (idxName < 0 || idxAmount < 0 || idxDate < 0) {
+    alert('CSV 表头需包含：项目/name、金额/amount、日期/date（分类可选）');
+    fileInput.value = ''; return;
+  }
+
+  const data = rows.filter(r => r.length > Math.max(idxName, idxAmount, idxDate))
+    .map(r => ({
+      name: r[idxName].trim(),
+      amount: parseFloat(r[idxAmount]),
+      category: idxCategory >= 0 ? r[idxCategory].trim() || '其他' : '其他',
+      expense_date: normalizeDate(r[idxDate].trim()),
+      user_id: currentUser.id
+    }))
+    .filter(x => x.name && !isNaN(x.amount) && x.amount > 0 && x.expense_date);
+
+  if (!data.length) { alert('没有有效数据'); fileInput.value = ''; return; }
+  if (!confirm(`准备导入 ${data.length} 条记录，确定吗？`)) { fileInput.value = ''; return; }
+
+  const batchSize = 500;
+  for (let i = 0; i < data.length; i += batchSize) {
+    const { error } = await db.from('expenses').insert(data.slice(i, i + batchSize));
+    if (error) { alert(`导入失败：${error.message}`); fileInput.value = ''; await loadRecords(); return; }
+  }
+  alert(`成功导入 ${data.length} 条记录`);
+  fileInput.value = ''; await loadRecords();
+}
+
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else inQuotes = false; }
+      else cur += c;
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === ',') { row.push(cur); cur = ''; }
+      else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+      else if (c !== '\r') cur += c;
+    }
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+
+function normalizeDate(s) {
+  const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  return m ? `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}` : '';
+}
+
+function download(filename, content, type) {
+  const blob = new Blob([content], { type: type + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+init();
+</script>
+</body>
+</html>
