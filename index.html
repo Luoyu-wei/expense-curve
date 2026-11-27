@@ -57,6 +57,15 @@
   .status { font-size: .78rem; color: #64748b; margin-bottom: 6px; min-height: 16px; }
   .empty-chart { text-align: center; color: #bbb; padding: 40px 0; font-size: .88rem; }
 
+  /* 汇总卡片 */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat { background: linear-gradient(135deg, #f8fafc, #eef2ff); border: 1px solid #e6edfb; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
+  .stat-label { font-size: .75rem; color: #64748b; }
+  .stat-value { font-size: 1.35rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; letter-spacing: .3px; line-height: 1.2; }
+  .stat.avg .stat-value { color: #2563eb; }
+  .stat-sub { font-size: .7rem; color: #94a3b8; }
+  @media (max-width: 480px) { .stat-value { font-size: 1.15rem; } }
+
   @media (max-width: 768px) {
     body { padding: 10px; }
     .app { flex-direction: column; height: auto; }
@@ -136,6 +145,18 @@
   </div>
 
   <div class="panel right">
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">总消费</span>
+        <span class="stat-value" id="statTotal">¥0.00</span>
+        <span class="stat-sub" id="statCount">暂无记录</span>
+      </div>
+      <div class="stat avg">
+        <span class="stat-label">日均消费</span>
+        <span class="stat-value" id="statAvg">¥0.00</span>
+        <span class="stat-sub" id="statDays">暂无数据</span>
+      </div>
+    </div>
     <div class="chart-tabs">
       <button id="tabTrend" class="active" onclick="switchChart('trend')">📈 趋势</button>
       <button id="tabCategory" onclick="switchChart('category')">📊 分类占比</button>
@@ -302,8 +323,23 @@ async function deleteRecord(id) {
   await loadRecords();
 }
 
+// ========== 汇总统计 ==========
+function fmtMoney(n) {
+  return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function updateStats() {
+  const total = records.reduce((s, r) => s + Number(r.amount), 0);
+  const days = new Set(records.map(r => r.expense_date)).size;
+  $('statTotal').textContent = '¥' + fmtMoney(total);
+  $('statAvg').textContent = '¥' + fmtMoney(days ? total / days : 0);
+  $('statCount').textContent = records.length ? `共 ${records.length} 笔` : '暂无记录';
+  $('statDays').textContent = days ? `按 ${days} 天计` : '暂无数据';
+}
+
 // ========== 列表 ==========
 function renderList() {
+  updateStats();
   const list = $('list'); list.innerHTML = '';
   $('emptyTip').style.display = records.length ? 'none' : 'block';
   records.forEach(r => {
