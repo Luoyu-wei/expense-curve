@@ -1,0 +1,2 @@
+chart.js@4.6.2 -> chart.umd.js (212615 bytes)
+@supabase/supabase-js@2.119.2 -> supabase.js (221417 bytes)
