@@ -1046,6 +1046,7 @@ function downloadFile(filename, content, type) {
 }
 
 function bindImportExport() {
+  let importing = false;
   $('btnImport').addEventListener('click', () => $('fileInput').click());
 
   $('fileInput').addEventListener('change', async () => {
@@ -1057,6 +1058,8 @@ function bindImportExport() {
       $('fileInput').value = '';
       return;
     }
+    if (importing) return;
+    importing = true;
 
     toast(`正在导入 ${file.name} …`);
     try {
@@ -1070,6 +1073,7 @@ function bindImportExport() {
     } catch (err) {
       toast(err.message, 'error');
     } finally {
+      importing = false;
       $('fileInput').value = '';
     }
   });
