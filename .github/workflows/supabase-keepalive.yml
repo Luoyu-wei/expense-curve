@@ -1,0 +1,23 @@
+name: Supabase keepalive
+
+on:
+  schedule:
+    # 每天 UTC 03:17（北京时间 11:17）ping 一次，防止免费项目 7 天无活动被暂停
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase keepalive RPC
+        run: |
+          curl -fsS --retry 3 --max-time 30 \
+            -X POST "https://bbaakurvkwyzhcprjudp.supabase.co/rest/v1/rpc/keepalive" \
+            -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJiYWFrdXJ2a3d5emhjcHJqdWRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NjE3MTEsImV4cCI6MjExMzEzNzcxMX0.PnwcQRgwteWjFN2b0bF02SZ66Q-d9w58-JmYecBIpZE" \
+            -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJiYWFrdXJ2a3d5emhjcHJqdWRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NjE3MTEsImV4cCI6MjExMzEzNzcxMX0.PnwcQRgwteWjFN2b0bF02SZ66Q-d9w58-JmYecBIpZE" \
+            -H "Content-Type: application/json" \
+            -d '{}'
